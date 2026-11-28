@@ -9,7 +9,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const AW={x:12,z:34},AW2={x:18,z:34},EC={x:12,z:40},CA={x:24,z:40};
 const opened=new Set();
 test.after(async()=>{for(const s of opened)await s.close()});
-async function open(cfg){const srv=createServer({secret:'t',legacy:false,verifyToken:async t=>TOK[t]?{sub:TOK[t],exp:0}:null,realtime:{tickMs:25,joinTimeoutMs:1500},quiz:false,tables:{config:Object.assign({botDelayMs:30,botBudgetMs:30},cfg)}});
+async function open(cfg){const srv=createServer({plans:false,secret:'t',legacy:false,verifyToken:async t=>TOK[t]?{sub:TOK[t],exp:0}:null,realtime:{tickMs:25,joinTimeoutMs:1500},quiz:false,tables:{config:Object.assign({botDelayMs:30,botBudgetMs:30},cfg)}});
  await new Promise(r=>srv.listen(0,'127.0.0.1',r));const clients=new Set();
  const s={srv,port:srv.address().port,clients,close:async()=>{if(!opened.has(s))return;opened.delete(s);for(const c of clients)try{c.ws.terminate()}catch(e){}await new Promise(r=>{srv.close(r);srv.closeAllConnections&&srv.closeAllConnections()})}};
  opened.add(s);return s}

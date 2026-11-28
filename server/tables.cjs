@@ -10,7 +10,7 @@ const DEFAULTS={moveMs:120000,graceMs:60000,botDelayMs:700,inviteTtlMs:30000,rat
 const MAX_LEGAL=300;
 const cryptoRng=()=>crypto.randomInt(0,0x100000000)/0x100000000;
 function createTables(o){
- const world=o.world,games=o.games||{},cfg=Object.assign({},DEFAULTS,o.config),now=o.now||Date.now,rng=o.rng||cryptoRng,send=o.send||(()=>{}),broad=o.broadcastRoom||(()=>{}),log=o.log||(()=>{});
+ const ent=o.ent||null,world=o.world,games=o.games||{},cfg=Object.assign({},DEFAULTS,o.config),now=o.now||Date.now,rng=o.rng||cryptoRng,send=o.send||(()=>{}),broad=o.broadcastRoom||(()=>{}),log=o.log||(()=>{});
  const tables=new Map(),bySid=new Map(),invites=new Map(),rank=new Map(),rate=new Map();
  const metrics={started:0,finished:0,abandoned:0,rejected:0,moves:0,botMoves:0};
  const key=(room,id)=>room+'|'+id,ev=(sid,e,x)=>send(sid,Object.assign({t:'tbl',ev:e},x||{}));
@@ -74,6 +74,7 @@ function createTables(o){
   if(t.phase==='play')return bad(sid,'partie_en_cours','Une partie est en cours : tu peux l’observer.');
   const why=canSit(t,s,sid);if(why)return bad(sid,'privee',why);
   if(t.phase==='done'){/* nouvelle donne sur la même table : on repart propre */t.phase='idle';t.state=null;t.over=null;t.seats=t.seats.filter(x=>x&&!x.bot&&x.connected);if(!t.seats.length)t.game=t.sp.game==='cartes'?null:t.game}
+  {const gid=t.def?t.game:(t.sp.game==='cartes'?m.game:t.sp.game);if(ent&&gid&&CORE.CARD_GAMES.concat(['awale','dames','echecs','bataille']).includes(gid)&&!ent.gameAllowed(s.uid||('g:'+s.pub),gid))return bad(sid,'palier','Ce jeu fait partie d’un palier supérieur ('+ent.config.plans[ent.planId(s.uid||('g:'+s.pub))].name+' actuellement). Tu peux observer la table gratuitement.')}
   if(!t.def){const g=t.sp.game==='cartes'?m.game:t.sp.game;if(!CORE.CARD_GAMES.includes(g)&&t.sp.game==='cartes')return bad(sid,'jeu_inconnu','Choisis un jeu de cartes : '+CORE.CARD_GAMES.join(', ')+'.');
    const def=games[g];if(!def)return bad(sid,'jeu_indisponible','Jeu indisponible.');t.game=g;t.def=def}
   if(m.priv){if(s.kind!=='authenticated')return bad(sid,'statut','Seuls les comptes connectés créent une table privée.');if(!humans(t).length){t.priv=true;t.owner=s.pub}}

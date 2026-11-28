@@ -17,6 +17,8 @@
  const online=()=>!!(host&&host.online&&host.online());
  const spec=()=>tableId?G().tableById(tableId):null;
  const isCard=()=>!!(spec()&&spec().game==='cartes');
+ /* Paliers : verrou d'interface ; en ligne le serveur refuse aussi (code « palier »). Observer une table reste gratuit. */
+ const gameOk=()=>{if(!LCA.plans)return true;const sp=spec(),g=sp&&(isCard()?cardGame:sp.game);return LCA.plans.gate('game',g)};
  const toast=m=>{try{host&&host.toast&&host.toast(m)}catch(e){}};
  const store={get(){try{return JSON.parse(sessionStorage.getItem(RS)||'null')}catch(e){return null}},set(v){try{v?sessionStorage.setItem(RS,JSON.stringify(v)):sessionStorage.removeItem(RS)}catch(e){}}};
  /* ---------- coquille ---------- */
@@ -138,8 +140,8 @@
    case 'card':cardGame=b.dataset.id;return render();
    case 'level':level=+b.dataset.l;return render();
    case 'nm':nMenteur=+b.dataset.n;return render();
-   case 'solo':return startLocal();
-   case 'sit':{if(!online())return setNotice('Pas de connexion au monde ouvert.',true);notice='';const s=liveSess(),live=lastList.get(tableId);s.sit(Object.assign({},isCard()&&!(live&&G().CARD_GAMES.includes(live.game)&&live.status!=='free')?{game:cardGame}:{},priv?{priv:true}:{}));scr='wait';return render()}
+   case 'solo':if(!gameOk())return;return startLocal();
+   case 'sit':{if(!gameOk())return;if(!online())return setNotice('Pas de connexion au monde ouvert.',true);notice='';const s=liveSess(),live=lastList.get(tableId);s.sit(Object.assign({},isCard()&&!(live&&G().CARD_GAMES.includes(live.game)&&live.status!=='free')?{game:cardGame}:{},priv?{priv:true}:{}));scr='wait';return render()}
    case 'watch':{if(!online())return;notice='';const s=liveSess();s.watch();scr='wait';return render()}
    case 'start':return sess&&sess.start&&sess.start();
    case 'inv':showInvite=!showInvite;return renderGame();

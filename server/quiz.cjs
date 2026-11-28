@@ -13,7 +13,7 @@ const CHOICES=new Set(['a','b','c','d']);
 
 function createQuiz(o){
  const world=o.world,bank=o.bank,store=o.store,cfg=o.config||S.config(),now=o.now||Date.now,rng=o.rng||cryptoRng,log=o.log||(()=>{});
- const send=o.send||(()=>{}),broadcastRoom=o.broadcastRoom||(()=>{}),onTop=o.onTop||(()=>{});
+ const ent=o.ent||null,qkey=s=>s.uid||('g:'+s.pub),send=o.send||(()=>{}),broadcastRoom=o.broadcastRoom||(()=>{}),onTop=o.onTop||(()=>{});
  const matches=new Map(),byPlayer=new Map(),invites=new Map(),lastChallenge=new Map();let probeN=0;
  const metrics={started:0,finished:0,abandoned:0,ranked:0,duplicates:0,rejected:0};
  const ev=(sid,e,x)=>send(sid,Object.assign({t:'qz',ev:e},x||{}));
@@ -27,11 +27,12 @@ function createQuiz(o){
  function newPlayer(s,slot){return {slot,sid:s.sid,pub:s.pub,uid:s.uid||null,name:s.name,kind:s.kind,token:crypto.randomBytes(16).toString('base64url'),connected:true,discAt:0,forfeited:false,answers:[],score:0,timeMs:0,rtt:[],probe:null,lastProbe:0,cur:null}}
  function create(village,mode,cat,sessions){
   const qs=bank.pick({village,count:cfg.questions,rng,cat});
-  const m={id:ID(),village,mode,cat:cat||null,mix:!cat,cfg,questions:qs,players:sessions.map((s,i)=>newPlayer(s,i)),qi:-1,phase:'countdown',until:now()+cfg.countdownMs,sentAt:0,deadline:0,state:'running',created:now(),doneAt:0,ended:null};
+  const att=sessions.map(s=>ent?ent.quizConsume(qkey(s)):{attempt:1,ranked:true});
+  const m={id:ID(),village,mode,cat:cat||null,mix:!cat,cfg,questions:qs,players:sessions.map((s,i)=>Object.assign(newPlayer(s,i),{rankedOk:att[i].ranked,attempt:att[i].attempt})),qi:-1,phase:'countdown',until:now()+cfg.countdownMs,sentAt:0,deadline:0,state:'running',created:now(),doneAt:0,ended:null};
   matches.set(m.id,m);m.players.forEach(p=>byPlayer.set(p.sid,m));metrics.started++;
   m.players.forEach(p=>{ev(p.sid,'start',{m:m.id,mode,village,n:qs.length,timeMs:cfg.timeMs,countdownMs:cfg.countdownMs,cat:cat?bank.categoryName(cat):null,resume:p.token,you:p.slot,players:m.players.map(q=>({slot:q.slot,name:q.name,k:kindShort(q)})),scoring:{base:cfg.base,bonusMax:cfg.bonusMax,bonusWindowMs:cfg.bonusWindowMs},ranked:rankedFor(m,p)});probe(p,true)});
   return m}
- const rankedFor=(m,p)=>m.mix&&m.questions.length===S.RANKED_QUESTIONS&&p.kind==='authenticated'&&!!p.uid;
+ const rankedFor=(m,p)=>p.rankedOk!==false&&m.mix&&m.questions.length===S.RANKED_QUESTIONS&&p.kind==='authenticated'&&!!p.uid;
  function probe(p,force){const t=now();if(!p.connected)return;if(!force&&t-p.lastProbe<(p.rtt.length<cfg.minRttSamples?400:1500))return;p.lastProbe=t;p.probe={n:++probeN,at:t};send(p.sid,{t:'qzp',n:p.probe.n})}
  function onRtt(sid,n){const m=byPlayer.get(sid);if(!m)return;const p=m.players.find(x=>x.sid===sid);if(!p||!p.probe||p.probe.n!==n)return;
   const d=now()-p.probe.at;p.probe=null;if(d>=0&&d<=2000){p.rtt.push(d);while(p.rtt.length>cfg.rttWindow*2)p.rtt.shift()}}
@@ -63,7 +64,7 @@ function createQuiz(o){
   m.players.forEach(p=>{
    const rk={ranked:false,reason:null};
    if(p.forfeited)rk.reason='abandon';
-   else if(!rankedFor(m,p))rk.reason=p.kind!=='authenticated'?'invité':!m.mix?'catégorie':'format';
+   else if(!rankedFor(m,p))rk.reason=p.kind!=='authenticated'?'invité':!m.mix?'catégorie':p.rankedOk===false?'entraînement':'format';
    else{const r=store.submit(m.village,{uid:p.uid,name:p.name,score:p.score,timeMs:p.timeMs,matchId:m.id+'.'+p.slot,at:now()});
     rk.ranked=true;rk.improved=r.improved;rk.rank=r.rank;rk.duplicate=r.duplicate;if(r.duplicate)metrics.duplicates++;else metrics.ranked++;
     if(r.improved)onTop(m.village,r.top)}
@@ -89,6 +90,7 @@ function createQuiz(o){
   if(byPlayer.has(sid))return bad(sid,'busy','Tu es déjà en quiz.');
   if(!bank.hasVillage(s.room))return bad(sid,'no_village','Ce salon n’est pas un village.');
   if(!near(s,S.TEACHER,cfg.teacherRadius))return bad(sid,'too_far','Approche-toi de l’enseignant pour lancer un défi.');
+  {const c=ent&&ent.quizCan(qkey(s));if(c&&!c.ok){ev(sid,'quota',{state:c.state});return bad(sid,c.code,c.error)}}
   if(!strOk(m.to,40))return bad(sid,'bad_target','Joueur invalide.');
   const t=now();if(t-(lastChallenge.get(sid)||0)<2000)return bad(sid,'slow_down','Doucement : un défi toutes les 2 secondes.');lastChallenge.set(sid,t);
   const r=world.room(s.room);const tgt=r&&[...r.players.values()].find(p=>p.pub===m.to);
@@ -104,6 +106,8 @@ function createQuiz(o){
   const iv=invites.get(m.inv);if(!strOk(m.inv)||!iv||iv.to!==sid)return bad(sid,'no_invite','Cette invitation n’existe plus.');
   invites.delete(iv.id);
   const a=me(iv.from),b=me(sid);
+  {const c=ent&&b&&ent.quizCan(qkey(b));if(c&&!c.ok){ev(sid,'quota',{state:c.state});ev(iv.from,'invDeclined',{inv:iv.id,why:'quota'});return bad(sid,c.code,c.error)}}
+  {const c=ent&&a&&ent.quizCan(qkey(a));if(c&&!c.ok){ev(sid,'invExpired',{inv:iv.id});ev(iv.from,'quota',{state:c.state});return bad(iv.from,c.code,c.error)}}
   if(!a||!b||a.room!==b.room){ev(sid,'invExpired',{inv:iv.id});return false}
   if(byPlayer.has(iv.from)||byPlayer.has(sid)){ev(sid,'invExpired',{inv:iv.id});ev(iv.from,'invDeclined',{inv:iv.id,why:'busy'});return false}
   if(now()>iv.exp){ev(sid,'invExpired',{inv:iv.id});ev(iv.from,'invExpired',{inv:iv.id});return false}
@@ -123,6 +127,7 @@ function createQuiz(o){
     if(!bank.hasVillage(s.room))return bad(sid,'no_village','Ce salon n’est pas un village.');
     if(!near(s,S.TEACHER,cfg.teacherRadius))return bad(sid,'too_far','Approche-toi de l’enseignant pour lancer un quiz.');
     let cat=null;if(m.cat!=null){if(typeof m.cat!=='string'||!bank.categoryIds().includes(m.cat))return bad(sid,'bad_cat','Catégorie inconnue.');cat=m.cat}
+    {const c=ent&&ent.quizCan(qkey(s));if(c&&!c.ok){ev(sid,'quota',{state:c.state});return bad(sid,c.code,c.error)}}
     dropInvites(sid,'invCancelled');
     try{create(s.room,'solo',cat,[s])}catch(e){return bad(sid,'no_questions','Pas assez de questions pour ce village et cette catégorie.')}
     return true}

@@ -2,8 +2,7 @@
 
 Jeu d’aventure culturelle et éducatif : on explore des villages d’Afrique, on parle à leurs habitants, on ramasse des ingrédients, on écoute des contes, on apprend des mots, on passe des quiz et on enregistre des récits. **58 langues**, cinq régions, un rendu **3D** (par défaut) et un rendu **2D** peint, une seule progression.
 
-Projet pour le **P.A.S Challenge Dakar 2026**, équipe **BugSquash** : M. Guindo Chrys Michel Check, Mme Kouame Akissi Noëlle Desiree, M. Konan Ange Stéphane, M.
-Oyetola Adekouewou Ayila Hamide et M. N'guessan Diby konanbouo Georges Mikaël
+Projet pour le **P.A.S Challenge Dakar 2026**, équipe **BugSquash** : GUINDO CHRYS MICHEL CHECK, Kouame Akissi Noëlle Desiree, Konan Ange Stéphane, OYETOLA ADEKOUEWOU AYILA HAMIDE.
 
 > **À lire d’abord : les contenus de langues sont des brouillons.** Mots, contes, recettes et textes d’histoire ont été rédigés pour ce prototype par une IA. Ils ne sont ni sourcés ni validés par des locuteurs, et ne doivent pas être pris pour des données linguistiques authentiques. Le jeu l’affiche (« Brouillon », « Contenu partiel », « à compléter ») au lieu d’inventer. La prononciation est une voix de synthèse approximative.
 
@@ -110,7 +109,7 @@ Le code est du JavaScript sans bundler (scripts classiques, espace `window.LCA`)
 
 ## 6. Tests réalisés
 
-Validation du 13/11/2026 (v0.22.0) :
+Validation du 13/11/2026 (v0.23.0) :
 
 | Contrôle | Résultat | Commande |
 |---|---|---|
@@ -214,3 +213,7 @@ Voir docs/MUSEE.md : collection par village, galerie photo avec zoom, modèle 3D
 **3D** : bras du joueur de nouveau animés (course, saut, gestes : une remise à zéro liée à la cuisine les figeait), place des jeux décorée (paillotes, lanternes, natte, panneau, pions sur les plateaux, ombres).
 **Serveur** : prêt pour Render (`docs/RENDER.md`), capacité mesurée à 50 joueurs (`docs/CAPACITE.md`), matrice de conformité (`docs/CONFORMITE_PHASE3.md`), application installable (`docs/PWA.md`).
 **Limites** : classement des tables en mémoire (perdu au redémarrage du serveur), pas de tournois, annonces de belote non gérées, rien n'est déployé, Supabase jamais testé en réel.
+
+
+## v0.23.0
+Paliers Coulé / Semi-coulé / Debout, IA de proposition de mots avec validation humaine, aide guidée avec voix : voir `docs/PALIERS_IA_AIDE.md`.

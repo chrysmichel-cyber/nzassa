@@ -12,6 +12,8 @@ const GAME_DEFS=Object.fromEntries(['awale','dames','echecs','bataille','menteur
 const {createQuiz}=require('./quiz.cjs'),{createBank}=require('./quizbank.cjs'),{memoryStore,fileStore}=require('./quizstore.cjs'),QS=require('../js/quiz/scoring.js');
 const {createSupabaseVerifier}=require('./identity.cjs');
 const {createNameGuard}=require('./nameguard.cjs');
+const {createWordQueue}=require('./wordqueue.cjs'),aiProviders=require('./ai/index.cjs');
+const {createEntitlements,publicPlans}=require('./entitlements.cjs'),payments=require('./payments/index.cjs');
 const {clientIp:clientIpOf,trustList}=require('./netutil.cjs');
 const http=require('http'),crypto=require('crypto'),path=require('path');
 const {monitorEventLoopDelay}=require('perf_hooks');
@@ -30,9 +32,15 @@ function createServer(opts){
  /* Quiz du village : désactivable (quiz:false) ; stockage des classements derrière l'interface `store` (mémoire par défaut, fichier JSON si dataDir). */
  const qo=opts.quiz===false?null:(opts.quiz||{});let quizEngine=null,quizStore=null,tablesEngine=null;
  if(qo){quizStore=qo.store||(qo.dataDir?fileStore({dir:qo.dataDir,log:m=>console.log(m)}):memoryStore())}
+ /* Paliers : désactivables (plans:false) pour les tests historiques ; paiement 'none' par défaut. */
+ const ent=opts.plans===false?null:createEntitlements({now,dataDir:opts.dataDir||(qo&&qo.dataDir)||null,config:opts.plansConfig}),pay=payments.create(opts.payment||'none');
+ /* Mots : proposition joueurs + IA, validation humaine obligatoire (server/wordqueue.cjs). IA 'none' par défaut. */
+ const ai=typeof opts.ai==='object'&&opts.ai?opts.ai:aiProviders.create(opts.ai||'none',{key:opts.aiKey,model:opts.aiModel}),adminTok=opts.adminToken||'';
+ const words=opts.words===false?null:createWordQueue({now,ai,dataDir:opts.dataDir||(qo&&qo.dataDir)||null,loadLang:opts.loadLang});
+ const isAdmin=req=>{const t=req.headers['x-nzassa-admin'];return !!adminTok&&typeof t==='string'&&t.length===adminTok.length&&crypto.timingSafeEqual(Buffer.from(t),Buffer.from(adminTok))};
  const rt=createRealtime({world,verifyToken,nameGuard,now,config:Object.assign({origins:origins.length?origins:null},opts.realtime||{}),
-  tablesFactory:opts.tables===false?null:api=>{tablesEngine=createTables({world,games:GAME_DEFS,config:(opts.tables&&opts.tables.config)||undefined,now:(opts.tables&&opts.tables.now)||undefined,rng:(opts.tables&&opts.tables.rng)||undefined,log:m=>console.log(m),send:api.send,broadcastRoom:api.broadcastRoom});return tablesEngine},
-  quizFactory:qo?api=>{quizEngine=createQuiz({world,bank:qo.bank||createBank(),store:quizStore,config:QS.config(qo.config),now,rng:qo.rng,log:m=>console.log(m),send:api.send,broadcastRoom:api.broadcastRoom,onTop:(v,top)=>api.broadcastRoom(v,{t:'qz',ev:'top',village:v,top})});return quizEngine}:null});
+  tablesFactory:opts.tables===false?null:api=>{tablesEngine=createTables({ent,world,games:GAME_DEFS,config:(opts.tables&&opts.tables.config)||undefined,now:(opts.tables&&opts.tables.now)||undefined,rng:(opts.tables&&opts.tables.rng)||undefined,log:m=>console.log(m),send:api.send,broadcastRoom:api.broadcastRoom});return tablesEngine},
+  quizFactory:qo?api=>{quizEngine=createQuiz({ent,world,bank:qo.bank||createBank(),store:quizStore,config:QS.config(qo.config),now,rng:qo.rng,log:m=>console.log(m),send:api.send,broadcastRoom:api.broadcastRoom,onTop:(v,top)=>api.broadcastRoom(v,{t:'qz',ev:'top',village:v,top})});return quizEngine}:null});
  /* IP du client : voir server/netutil.cjs (X-Forwarded-For n'est lu que si trustProxy est configuré, et seulement la part ajoutée par notre proxy). */
  const trusted=opts.trustedProxies&&(Array.isArray(opts.trustedProxies)?opts.trustedProxies.length:String(opts.trustedProxies).trim())?trustList(opts.trustedProxies):null;
  const clientIp=req=>clientIpOf(req,{trusted,hops});
@@ -101,6 +109,42 @@ function createServer(opts){
    if(sm){const s=db.stories[sm[1]];
     if(sm[2]&&req.method==='POST'){if(!need())return;if(!s)return err(res,404,'Introuvable','not_found');db.reports.push({story:s.id,by:user.id,reason:clean(body.reason,300),at:now()});if(s.status==='approved')s.status='pending';persist();return send(res,202,{reported:true})}
     if(req.method==='DELETE'){if(!need())return;if(!s||s.owner!==user.id)return err(res,404,'Introuvable','not_found');delete db.stories[s.id];persist();return send(res,200,{deleted:true})}}
+   /* ---- Offres, droits d'accès, paiement (voir server/entitlements.cjs) ---- */
+   if(p==='/v1/plans'&&req.method==='GET')return send(res,200,{plans:publicPlans(ent&&ent.config),periodDays:ent?ent.config.periodDays:30,rankedPerDay:ent?ent.config.rankedPerDay:1,museumPreviewItems:ent?ent.config.museumPreviewItems:3,payment:{provider:pay.id,simulated:!!pay.simulated,enabled:!!pay.enabled}});
+   if(ent&&p.startsWith('/v1/')&&/^\/v1\/(entitlement|checkout)/.test(p)){
+    const tk=((/^Bearer (.+)$/.exec(req.headers.authorization||''))||[])[1]||'';let ident=null;
+    if(tk&&verifyToken){try{ident=await verifyToken(tk)}catch(e){return err(res,503,e.message,'auth_unavailable')}}
+    if(p==='/v1/entitlement'&&req.method==='GET'){const st=ident?ent.state(ident.sub):ent.state('g:guest');return send(res,200,Object.assign({account:!!ident},st))}
+    if(!ident)return err(res,401,'Connecte-toi avec ton compte pour acheter ou activer un palier.','unauthorized');
+    if(p==='/v1/checkout'&&req.method==='POST'){const plan=String(body.plan||''),def=ent.config.plans[plan];if(!def||plan==='coule')return err(res,400,'Palier inconnu','bad_plan');
+     if(!pay.enabled)return err(res,503,'Le paiement en ligne n’est pas encore activé : aucun argent n’est prélevé.','payments_unavailable');
+     const c=await pay.createCheckout({uid:ident.sub,plan,amountXof:def.priceXof});ent.record(c.paymentId,{uid:ident.sub,plan,amountXof:def.priceXof,status:'pending',simulated:!!pay.simulated,at:now()});
+     return send(res,201,{paymentId:c.paymentId,plan,amountXof:def.priceXof,simulated:!!pay.simulated,url:c.url||null})}
+    if(p==='/v1/checkout/confirm'&&req.method==='POST'){/* SEULEMENT pour le fournisseur simulé : un vrai fournisseur confirme par rappel signé serveur-à-serveur. */
+     if(!pay.simulated)return err(res,403,'La confirmation vient du fournisseur de paiement, pas du navigateur.','forbidden');
+     const rec=ent.payment(String(body.paymentId||''));if(!rec||rec.uid!==ident.sub)return err(res,404,'Paiement introuvable','no_payment');
+     if(rec.status==='paid')return send(res,200,Object.assign({paid:true,simulated:true},ent.state(ident.sub)));
+     await pay.confirm(String(body.paymentId));rec.status='paid';ent.record(String(body.paymentId),rec);
+     return send(res,200,Object.assign({paid:true,simulated:true},ent.grant(ident.sub,rec.plan,ent.config.periodDays,'sandbox:'+body.paymentId)))}
+    if(p==='/v1/entitlement/redeem'&&req.method==='POST'){/* code de démonstration (jury) : désactivé sans NZASSA_DEMO_CODE */
+     const code=opts.demoCode||'';const given=String(body.code||'');
+     if(!code||given.length!==code.length||!crypto.timingSafeEqual(Buffer.from(given),Buffer.from(code)))return err(res,403,'Code invalide','bad_code');
+     return send(res,200,Object.assign({demo:true},ent.grant(ident.sub,'debout',1,'demo-code')))}}
+   /* ---- Mots proposés par les joueurs ou l'IA : rien n'est public avant validation humaine ---- */
+   if(words&&p.startsWith('/v1/words/')){
+    if(p==='/v1/words/approved'&&req.method==='GET')return send(res,200,Object.assign(words.approved(url.searchParams.get('lang')||''),{note:'Mots validés par un relecteur humain.'}));
+    if(p==='/v1/words/info'&&req.method==='GET')return send(res,200,{ai:{provider:ai.id,enabled:!!ai.enabled},review:!!adminTok});
+    if(p==='/v1/words/submit'&&req.method==='POST'){
+     const tk=((/^Bearer (.+)$/.exec(req.headers.authorization||''))||[])[1]||'';let ident=null;
+     if(tk&&verifyToken){try{ident=await verifyToken(tk)}catch(e){return err(res,503,e.message,'auth_unavailable')}}
+     if(!ident)return err(res,401,'Connecte-toi avec ton compte pour proposer un mot.','unauthorized');
+     const r=words.submit(ident.sub,body);if(!r.ok)return err(res,r.code==='quota'?429:400,r.error,r.code);
+     return send(res,202,{id:r.item.id,status:'pending',note:'Merci ! Ta proposition sera relue par une personne avant d’apparaître dans le jeu.'})}
+    if(!adminTok)return err(res,404,'Relecture non activée sur ce serveur','review_disabled');
+    if(!isAdmin(req))return err(res,403,'Accès relecteur requis','forbidden');
+    if(p==='/v1/words/queue'&&req.method==='GET')return send(res,200,{items:words.queue(url.searchParams.get('status')||'pending')});
+    if(p==='/v1/words/review'&&req.method==='POST'){const r=words.review(String(body.id||''),String(body.decision||''),body.reviewer,body.fix);return r.ok?send(res,200,{item:r.item}):err(res,r.code==='not_found'?404:400,r.error,r.code)}
+    if(p==='/v1/words/ai-suggest'&&req.method==='POST'){const r=await words.aiSuggest(String(body.lang||''),+body.count||10);return r.ok?send(res,200,r):err(res,r.code==='no_provider'?501:400,r.error,r.code)}}
    if(p.startsWith('/v1/world/')){
     try{
      if(p==='/v1/world/join'&&req.method==='POST'){let ident=null;if(typeof body.token==='string'&&body.token){if(!verifyToken)return err(res,503,'Comptes non configurés sur ce serveur','auth_unavailable');ident=await verifyToken(body.token);if(!ident)return err(res,401,'Session de compte invalide ou expirée','bad_token')}else if(body.kind==='authenticated')return err(res,401,'Un compte connecté est requis','bad_token');await checkName(body.name,ident?body.token:null);return send(res,200,world.join(body,ident))}
@@ -114,7 +158,7 @@ function createServer(opts){
     return err(res,501,'Aucun fournisseur de '+(p.endsWith('transcribe')?'transcription':'traduction')+' n’est configuré. Le jeu n’invente pas de résultat : saisis le texte à la main.','no_provider')}
    return err(res,404,'Route inconnue','not_found')
   }catch(e){err(res,e.status||500,e.status?e.message:'Erreur serveur')}});
- server.db=db;server.world=world;server.sqlite=database;server.realtime=rt;server.quiz=quizEngine;server.tables=tablesEngine;server.quizStore=quizStore;
+ server.db=db;server.world=world;server.sqlite=database;server.realtime=rt;server.quiz=quizEngine;server.tables=tablesEngine;server.quizStore=quizStore;server.entitlements=ent;server.words=words;
  server.on('upgrade',(req,socket,head)=>rt.handleUpgrade(req,socket,head,clientIp(req)));
  server.keepAliveTimeout=65000;server.headersTimeout=66000;/* au-delà des délais d'inactivité du répartiteur de Render */
  rt.start();
@@ -127,7 +171,7 @@ if(require.main===module){
  const env=process.env,port=+env.PORT||8787,host=env.HOST||(env.PORT||env.NODE_ENV==='production'?'0.0.0.0':'127.0.0.1');
  const num=(k,d)=>Number.isFinite(+env[k])&&env[k]!==''&&env[k]!==undefined?+env[k]:d;
  const s=createServer({cors:env.NZASSA_CORS,file:env.NZASSA_DB||path.join(__dirname,'db.sqlite'),legacy:env.NZASSA_LEGACY_API==='1'||(env.NZASSA_LEGACY_API===undefined&&env.NODE_ENV!=='production'),
-  metricsToken:env.NZASSA_METRICS_TOKEN,nameGuardStrict:env.NZASSA_NAME_GUARD==='strict',supabaseUrl:env.NZASSA_SUPABASE_URL,supabaseKey:env.NZASSA_SUPABASE_KEY,trustedProxies:env.NZASSA_TRUSTED_PROXIES,proxyHops:num('NZASSA_PROXY_HOPS',1),
+  metricsToken:env.NZASSA_METRICS_TOKEN,nameGuardStrict:env.NZASSA_NAME_GUARD==='strict',supabaseUrl:env.NZASSA_SUPABASE_URL,supabaseKey:env.NZASSA_SUPABASE_KEY,trustedProxies:env.NZASSA_TRUSTED_PROXIES,payment:env.NZASSA_PAYMENT||'none',ai:env.NZASSA_AI||'none',aiKey:env.NZASSA_AI_KEY,aiModel:env.NZASSA_AI_MODEL,adminToken:env.NZASSA_ADMIN_TOKEN||'',demoCode:env.NZASSA_DEMO_CODE||'',dataDir:env.NZASSA_DATA_DIR||null,proxyHops:num('NZASSA_PROXY_HOPS',1),
   limits:{maxTotal:num('NZASSA_MAX_PLAYERS',50),maxPlayers:num('NZASSA_ROOM_MAX',50)},realtime:{maxConnections:num('NZASSA_MAX_CONNECTIONS',60),perIp:num('NZASSA_WS_PER_IP',10)},
   quiz:env.NZASSA_QUIZ==='off'?false:{dataDir:env.NZASSA_DATA_DIR||null,config:env.NZASSA_QUIZ_CONFIG?JSON.parse(env.NZASSA_QUIZ_CONFIG):undefined}});
  if(!env.NZASSA_SUPABASE_URL||!env.NZASSA_SUPABASE_KEY)console.log('Comptes Supabase non configurés : seuls les invités en ligne peuvent rejoindre.');

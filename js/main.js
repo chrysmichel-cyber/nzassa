@@ -26,6 +26,8 @@ try{
  SUPABASE_AUTH=LCA.supabaseAuth&&window.supabaseClient?LCA.supabaseAuth.create({client:window.supabaseClient,pseudo:LCA.pseudo,log:(w,c,st)=>{if(window.console)console.warn("[N'Zassa] auth "+w+' : '+c+(st?' ('+st+')':''))}}):null;
  ACC=LCA.accounts.create({storage:localStorage,auth:SUPABASE_AUTH});
 }catch(e){if(window.console)console.error("[N'Zassa] Initialisation des comptes :",e);ACC=null}
+if(LCA.plans)LCA.plans.init({getToken:()=>ACC?ACC.accessToken():null}).catch(()=>{});
+if(LCA.wordSync)LCA.wordSync.start();
 const stor=()=>ACC?ACC.storage():localStorage;
 function load(){try{Object.assign(state,LCA.store.load(stor()))}catch(e){}}
 function save(){LCA.store.save(stor(),state)}
@@ -130,11 +132,15 @@ function tCooking(recipe,k){const s=cookSession,done=s.phase==='done',items=reci
  const step=recipe.steps[s.step],gesture=cookGesture(step);h+='<div class="tcard cook-guide"><small>Fatou te montre · étape '+(s.step+1)+' sur '+recipe.steps.length+'</small><b>'+esc(gesture[1])+'</b><p>'+esc(step)+'</p><button class="btn warm" data-act="cookDo">Faire ce geste</button><p class="cook-count">Les ingrédients ajoutés restent visibles dans la marmite.</p></div><ol class="steps">'+recipe.steps.map((x,i)=>'<li class="'+(i<s.step?'done':'')+'">'+esc(x)+'</li>').join('')+'</ol>';return h}
 const MASKS=window.LCA.maskCollection||[];
 let maskReliefInstance=null,maskFocusReturn=null;
-function tMusee(){const L=lang(),animals=Object.keys(LCA.animals.FR).map(k=>({fr:LCA.animals.FR[k],lo:LCA.animals.localName(L,k)}));const VM=villageMuseum();let h='<h2>'+esc(VM.title)+'</h2><p class="sub">'+esc(VM.intro)+'</p><button class="btn warm" data-act="museumVisit">Entrer dans le musée immersif</button><p class="sub" style="margin-top:12px">'+VM.masks.length+' masques · '+VM.instruments.length+' instruments · photos de collections en accès libre</p>';
+function tMusee(){const L=lang(),animals=Object.keys(LCA.animals.FR).map(k=>({fr:LCA.animals.FR[k],lo:LCA.animals.localName(L,k)}));const VM=villageMuseum();let h=(VM.preview?'<p class="plbadge">'+esc(previewNote(VM))+' <button data-act="plans">Voir les paliers</button></p>':'')+'<h2>'+esc(VM.title)+'</h2><p class="sub">'+esc(VM.intro)+'</p><button class="btn warm" data-act="museumVisit">Entrer dans le musée immersif</button><p class="sub" style="margin-top:12px">'+VM.masks.length+' masques · '+VM.instruments.length+' instruments · photos de collections en accès libre</p>';
  ['people','region','other'].forEach(t=>{const items=VM.masks.filter(m=>m.tier===t);if(!items.length)return;h+='<h3>'+esc(LCA.museum.TIERS[t].label)+' · '+items.length+' masque'+(items.length>1?'s':'')+'</h3><div class="mask-gallery">';items.forEach(m=>{const i=MASKS.findIndex(x=>x.id===m.id);h+='<button class="mask-card" data-mask="'+i+'" aria-label="Ouvrir la photo, la notice et le modèle 3D : '+esc(m.traditionalName)+'"><img src="'+esc(m.image)+'" alt="" loading="lazy"><b>'+esc(m.traditionalName)+'</b><small>'+esc(m.people)+' · '+esc(m.place)+'</small><em>Photo, notice et modèle 3D →</em></button>'});h+='</div>'});
  h+='<p class="note">Les noms et usages sont rapportés d’après les notices muséales. Quand un catalogue ne donne pas de nom traditionnel, cela est signalé explicitement.</p><h3>Les animaux · vocabulaire</h3><p class="sub">Compare les noms français et ceux déjà documentés dans la langue locale de '+esc(L.name)+'.</p><div class="chips">'+animals.map(a=>'<button class="chip" data-animal="'+esc(a.lo||'')+'" '+(a.lo?'':'disabled')+'><b>'+esc(a.fr)+'</b>'+(a.lo?' · '+esc(a.lo):' · à documenter')+'</button>').join('')+'</div><p class="note">Les mots absents du vocabulaire ne sont ni traduits ni devinés.</p>';return h}
 let maskMode='photo',maskZoom=null,maskCur=null,maskList=[];
-function villageMuseum(){return LCA.museum.forLang(lang(),MASKS,window.LCA.museumInstruments||[],LCA.regions)}
+function villageMuseum(){const v=LCA.museum.forLang(lang(),MASKS,window.LCA.museumInstruments||[],LCA.regions);
+ /* Palier Coulé : aperçu limité (verrou d'interface ; voir js/plans/plans.js). Les paliers payants voient tout. */
+ if(LCA.plans&&LCA.plans.museumLevel()==='apercu'){const n=LCA.plans.previewCount(),tot=v.exhibits.length;if(tot>n)return Object.assign({},v,{masks:v.masks.slice(0,n),exhibits:v.exhibits.slice(0,n),preview:{shown:n,total:tot}})}
+ return v}
+function previewNote(v){return v&&v.preview?'Aperçu gratuit : '+v.preview.shown+' objets sur '+v.preview.total+'. Le musée complet est réservé aux paliers Semi-coulé et Debout.':''}
 function setMaskMode(m){const stage=$('#maskStage');maskMode=m==='3d'?'3d':'photo';stage.classList.toggle('mode-3d',maskMode==='3d');stage.classList.toggle('mode-photo',maskMode==='photo');
  document.querySelectorAll('[data-mmode]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.mmode===maskMode)));
  $('#maskViewHint').textContent=maskMode==='3d'?'Glisse pour tourner · molette ou pincement pour zoomer':'Molette ou pincement pour zoomer · glisse pour déplacer · double-clic pour agrandir';
@@ -161,7 +167,7 @@ function showMuseumExhibit(item){if(!item)return;const instrument=item.kind==='i
  const inspect=$('#museumInspectMask'),photo=$('#museumPhotoMask');inspect.hidden=photo.hidden=instrument;if(!instrument){inspect.dataset.maskId=photo.dataset.maskId=item.id}
  const go=$('#museumExploreRegion');go.hidden=instrument;if(!instrument){go.dataset.maskId=item.id;go.textContent='Explorer '+(region?region.name:item.regionName)+' sur la carte'}
  const list=museumNow?museumNow.exhibits:[];$('#museumExhibits').innerHTML=list.map(m=>'<button type="button" data-exhibit="'+esc(m.id)+'" aria-pressed="'+(m.id===item.id)+'">'+esc(m.traditionalName)+(m.kind==='instrument'?' · instrument':' · masque')+'</button>').join('')}
-function enterMaskMuseum(){if(museumOpen)return;closeMaskViewer();closeDialog();if(mapOpen)closeMap();if(tab)closePanel();setPause(false);museumOpen=true;museumNow=villageMuseum();$('#museumRoomTitle').textContent=museumNow.title;$('#museumIntro').textContent=museumNow.intro;$('#museumRoom').hidden=false;museumGallery&&museumGallery.dispose();museumGallery=LCA.maskRelief.createGallery($('#museumGallery3d'),museumNow.exhibits,showMuseumExhibit,museumNow.region);setMuseumSide(matchMedia('(max-width:760px), (max-height:480px)').matches);$('#museumRoomExit').focus()}
+function enterMaskMuseum(){if(museumOpen)return;closeMaskViewer();closeDialog();if(mapOpen)closeMap();if(tab)closePanel();setPause(false);museumOpen=true;museumNow=villageMuseum();$('#museumRoomTitle').textContent=museumNow.title;$('#museumIntro').textContent=museumNow.intro+(museumNow.preview?' '+previewNote(museumNow):'');{const o=$('#museumPlanBtn');if(o)o.hidden=!museumNow.preview}$('#museumRoom').hidden=false;museumGallery&&museumGallery.dispose();museumGallery=LCA.maskRelief.createGallery($('#museumGallery3d'),museumNow.exhibits,showMuseumExhibit,museumNow.region);setMuseumSide(matchMedia('(max-width:760px), (max-height:480px)').matches);$('#museumRoomExit').focus()}
 function setMuseumSide(collapsed){const side=document.querySelector('.museum-room-side'),b=$('#museumSideToggle');side.classList.toggle('collapsed',!!collapsed);b.setAttribute('aria-expanded',String(!collapsed));b.textContent=collapsed?'Notice ▴':'Réduire ▾'}
 function closeMuseumRoom(){if(!museumOpen)return;museumOpen=false;$('#museumRoom').hidden=true;if(museumGallery)museumGallery.dispose();museumGallery=null;P.x=38;P.z=-.5;P.y=0;P.vy=0;P.heading=0;P.yaw=0;near=null;camSnapReq=true;$('#act').hidden=true}
 let PAT='B.S.BSS.';
@@ -243,6 +249,7 @@ pbody.addEventListener('click',e=>{
  if(false&&(b=t.closest('[data-opt]'))&&quiz&&quiz.picked===null){const o=+b.dataset.opt,q=quiz.qs[quiz.i];quiz.picked=o;if(o===q.i){quiz.score++;D().learned[q.i]=1}save();renderPanel();return}
  if((b=t.closest('[data-act]'))){const a=b.dataset.act;
   if(a==='closeperso'){closePanel();return}
+  if(a==='plans'){if(LCA.plans)LCA.plans.open('plans');return}
   if(a==='museumVisit'){enterMaskMuseum();return}
   if(a==='savename'){const i=$('#heroName');setName(i?i.value:'','#nameMsg');return}
   if(a==='lessons'){closePanel();LCA.learn.openHub();return}
@@ -2416,7 +2423,7 @@ const ONL=(function(){
    (on?'<p class="sub">Retrouve d’autres joueurs dans le village de ta langue et discute <b>par écrit uniquement</b> (pas d’images, pas de liens, pas de vocal).</p>'+
     (fixed?'':'<label for="onlApi" class="sub">Adresse du serveur N’Zassa</label><input id="onlApi" type="url" inputmode="url" placeholder="https://…" value="'+esc(s.api||'')+'" autocomplete="off">')+
     '<label><input id="onlConsent" type="checkbox"'+(s.onlineConsent?' checked':'')+'><span>J’accepte que mon pseudo, mon personnage, ma position et mes messages soient visibles des autres joueurs du village. Je ne partage aucune information personnelle (nom réel, adresse, téléphone, école).</span></label>'+
-    '<div class="row"></div><p class="pmsg" id="onlMsg" role="status">'+(!b?'Aucun serveur configuré : le monde ouvert nécessite un serveur (voir docs/MONDE_OUVERT.md).':!validBase(b)?'Adresse invalide (https:// requis).':'')+'</p>'
+    '<div class="row"><button class="btn ghost sm" data-onl="test">Tester le serveur</button></div><p class="pmsg" id="onlMsg" role="status">'+(!b?'Aucun serveur configuré : le monde ouvert nécessite un serveur (voir docs/MONDE_OUVERT.md).':!validBase(b)?'Adresse invalide (https:// requis).':'')+'</p>'
     :'<p class="sub">Tu joues seul(e) dans ton village : rien n’est envoyé sur Internet.</p>')+'</div>'}
  async function test(){const m=$('#onlMsg'),b=cfgBase();if(!validBase(b)){m.textContent='Adresse invalide (https:// requis).';return}m.textContent='Test en cours…';
   try{const r=await fetch(b+'/v1/health',{cache:'no-store'});const j=await r.json();m.textContent=j&&j.ok?'Serveur joignable.':'Réponse inattendue.'}catch(e){m.textContent='Serveur injoignable (adresse, HTTPS ou CORS).'}}

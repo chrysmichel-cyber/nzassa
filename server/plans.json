@@ -1,0 +1,11 @@
+{
+ "_note": "Offres de N'Zassa. Les prix sont en francs CFA (XOF). Tout est modifiable ici ; le serveur est la seule autorité (le navigateur n'affiche que ce que le serveur renvoie). Hypothèses à valider par l'équipe : durée, nombre d'essais, jeux inclus.",
+ "periodDays": 30,
+ "rankedPerDay": 1,
+ "plans": {
+  "coule":      {"name":"Coulé",      "rank":0, "priceXof":0,    "quizPerDay":1,  "museum":"apercu", "games":["awale"], "tagline":"Pour découvrir"},
+  "semi_coule": {"name":"Semi-coulé", "rank":1, "priceXof":2000, "quizPerDay":5,  "museum":"complet","games":["awale","dames","bataille","menteur"], "tagline":"Pour jouer régulièrement"},
+  "debout":     {"name":"Debout",     "rank":2, "priceXof":5000, "quizPerDay":-1, "museum":"complet","games":["awale","dames","echecs","bataille","menteur","belote"], "tagline":"Tout le village, sans limite"}
+ },
+ "museumPreviewItems": 3
+}
