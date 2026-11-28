@@ -32,7 +32,7 @@ test('politique : fraîcheur prioritaire pour la configuration publique',()=>{
 
 test('manifeste : champs requis pour l’installation',()=>{
  const m=JSON.parse(fs.readFileSync(path.join(root,'manifest.webmanifest'),'utf8'));
- assert.equal(m.display,'standalone');assert.ok(m.name&&m.short_name&&m.start_url&&m.scope&&m.id);
+ assert.equal(m.display,'standalone');assert.equal(m.orientation,'landscape');assert.ok(m.name&&m.short_name&&m.start_url&&m.scope&&m.id);
  assert.ok(m.icons.some(i=>i.sizes==='192x192'&&i.purpose==='any')&&m.icons.some(i=>i.sizes==='512x512'&&i.purpose==='maskable'));
  m.icons.forEach(i=>{const b=fs.readFileSync(path.join(root,i.src));assert.equal(b.readUInt32BE(16)+'x'+b.readUInt32BE(20),i.sizes,i.src)})});
 

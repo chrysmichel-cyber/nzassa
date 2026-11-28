@@ -1135,6 +1135,8 @@ function init3D(){
  const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+ /* rendu « cinéma » : courbe ACES (hautes lumières conservées, sol non brûlé) */
+ renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.2;
  const scene=new THREE.Scene();
  const sk=document.createElement('canvas');sk.width=4;sk.height=256;const sx=sk.getContext('2d');const gr=sx.createLinearGradient(0,0,0,256);
  const setSky=c=>{const g2=sx.createLinearGradient(0,0,0,256);g2.addColorStop(0,c[0]);g2.addColorStop(.3,c[1]);g2.addColorStop(.55,c[2]);g2.addColorStop(1,c[3]);sx.fillStyle=g2;sx.fillRect(0,0,4,256);if(scene.background)scene.background.needsUpdate=true};
@@ -2488,6 +2490,8 @@ const FSG=(function(){
   }catch(e){g.dataset.failed='1';$('#fsP').textContent='Le plein écran a été refusé par ce navigateur. Tu peux continuer, mais l’affichage sera moins confortable.'}sync();window.dispatchEvent(new Event('resize'))}
  if(g){$('#fsGo').onclick=go;$('#fsSkip').onclick=()=>{skipped=true;sync()};
   document.addEventListener('fullscreenchange',()=>{sync();window.dispatchEvent(new Event('resize'))});document.addEventListener('webkitfullscreenchange',sync)}
+ /* appli installée : verrouille l’horizontale (le manifeste le demande déjà ; ceci couvre les navigateurs qui l’ignorent — iOS ne le permet pas) */
+ try{if(standalone()&&screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{})}catch(_){}
  return {sync,need,isFs}})();
 
 /* ================= DÉMARRAGE ================= */
