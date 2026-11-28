@@ -32,7 +32,7 @@
    '<button class="hpsay" data-hp="say" '+(voice?'':'disabled ')+'aria-label="'+(speaking?'Arrêter la voix':'Écouter à voix haute')+'">'+(speaking&&!reading?'⏹ Stop':'🔊 Écouter')+'</button>'+
    '<button data-hp="next" aria-label="Sujet suivant"'+(idx<TOPICS.length-1?'':' disabled')+'>▶</button></div>'+
    '<div class="hpdots" role="tablist" aria-label="Sujets">'+TOPICS.map((x,i)=>'<button role="tab" aria-selected="'+(i===idx)+'" class="'+(i===idx?'on':'')+'" data-hp="go" data-i="'+i+'" aria-label="'+esc(x.t)+'">'+x.ic+'</button>').join('')+'</div>'+
-   '<div class="hpfoot"><button data-hp="all"'+(voice?'':' disabled')+'>'+(reading?'⏹ Arrêter la lecture':'🔊 Tout écouter')+'</button><button data-hp="big">'+(prefs.big?'Texte normal':'Grand texte')+'</button><button data-hp="plans">⭐ Paliers</button><button data-hp="word">✍️ Proposer un mot</button></div>'+
+   '<div class="hpfoot"><button data-hp="all"'+(voice?'':' disabled')+'>'+(reading?'⏹ Arrêter la lecture':'🔊 Tout écouter')+'</button><button data-hp="big">'+(prefs.big?'Texte normal':'Grand texte')+'</button><button data-hp="plans">⭐ Paliers</button><button data-hp="tuto">🎓 Revoir le tutoriel</button><button data-hp="word">✍️ Proposer un mot</button></div>'+
    (voice?'':'<p class="hpnote">La voix n’est pas disponible sur cet appareil : lis les phrases ou demande à quelqu’un de t’aider.</p>')}
  function ensure(){if(box)return;box=document.createElement('section');box.id='helpModal';box.hidden=true;box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-labelledby','hpTitle');document.body.appendChild(box);
   box.addEventListener('click',e=>{const b=e.target.closest('[data-hp]');if(!b)return;const a=b.dataset.hp;
@@ -41,6 +41,7 @@
    if(a==='say'){if(speaking){stop();return render()}const T=TOPICS[idx];say(T.t+'. '+T.say);return render()}
    if(a==='all')return readAll();
    if(a==='big'){prefs.big=prefs.big?0:1;save();return render()}
+   if(a==='tuto'){close();if(LCA.tutorial)LCA.tutorial.replay();return}
    if(a==='word'){close();if(LCA.wordSync)LCA.wordSync.openForm();return}
    if(a==='plans'){close();if(LCA.plans)LCA.plans.open('plans')}});
   box.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();close()}else if(e.key==='ArrowRight'&&!e.target.matches('input'))box.querySelector('[data-hp=next]').click();else if(e.key==='ArrowLeft')box.querySelector('[data-hp=prev]').click()})}
@@ -54,10 +55,10 @@
   if(top&&!$('helpBtn')){const h=document.createElement('button');h.id='helpBtn';h.className='glass tb';h.type='button';h.setAttribute('aria-label','Aide (touche ?)');h.title='Aide (?)';h.textContent='?';h.style.cssText='font-weight:800;font-size:20px';h.addEventListener('click',()=>open());
    const p=document.createElement('button');p.id='planBtn';p.className='glass tb';p.type='button';p.setAttribute('aria-label','Mon palier');p.title='Mon palier';p.textContent='⭐';p.addEventListener('click',()=>{if(LCA.plans)LCA.plans.open('plans')});top.appendChild(h);top.appendChild(p)}
   if(!$('helpFab')){const f=document.createElement('button');f.id='helpFab';f.type='button';f.className='glass';f.setAttribute('aria-label','Aide');f.innerHTML='<span aria-hidden="true">?</span> Aide';f.addEventListener('click',()=>open());document.body.appendChild(f)}}
- function syncFab(){const w=$('welcome'),f=$('helpFab');if(f)f.hidden=!(w&&!w.hidden)}
+ function syncFab(){const w=$('welcome'),f=$('helpFab');if(f)f.hidden=!(w&&!w.hidden);if(w&&w.hidden)hidePrompt()}
  let prompt=null;
  function hidePrompt(){if(prompt){prompt.remove();prompt=null}}
- function offer(){if(prefs.seen||prompt)return;prompt=document.createElement('div');prompt.id='helpOffer';prompt.className='glass';prompt.setAttribute('role','status');
+ function offer(){if(prefs.seen||prompt)return;const w=$('welcome');if(!w||w.hidden)return;/* seulement à l'accueil : en jeu, le bouton « ? » suffit et rien ne masque les commandes */prompt=document.createElement('div');prompt.id='helpOffer';prompt.className='glass';prompt.setAttribute('role','status');
   prompt.innerHTML='<span class="hpic" aria-hidden="true">🙋</span><div><b>Besoin d’aide ?</b><br><small>Images et voix pour t’expliquer.</small></div><button data-o="yes">Oui</button><button data-o="no" aria-label="Plus tard">✕</button>';
   prompt.addEventListener('click',e=>{const b=e.target.closest('[data-o]');if(!b)return;if(b.dataset.o==='yes')open();else{prefs.seen=1;save();hidePrompt()}});document.body.appendChild(prompt);setTimeout(()=>{if(prompt&&!prefs.seen){prefs.seen=1;save();hidePrompt()}},20000)}
  function start(){mount();syncFab();const w=$('welcome');if(w&&window.MutationObserver)new MutationObserver(syncFab).observe(w,{attributes:true,attributeFilter:['hidden','class']});

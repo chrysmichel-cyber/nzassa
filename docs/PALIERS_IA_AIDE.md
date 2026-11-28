@@ -41,3 +41,29 @@ Limite : la voix dépend de l'appareil ; non testée sur de vrais téléphones n
 
 ## Tests
 `tests/entitlements.test.cjs`, `tests/wordqueue.test.cjs`, `tests/plans-client.test.cjs` : 436 tests, tous verts ; lint 0/239 fichiers ; build OK ; contrôle rapide navigateur (PC 1280 px et téléphone 390 px) : aide et fenêtre des paliers s'ouvrent sans débordement.
+
+---
+
+# v0.24.0 : personnages pédagogiques et lieux du village
+
+**Personnages** (`js/village/teach.js`) : chaque habitant a une fonction annoncée dans le dialogue et une vraie conversation de plusieurs pages, avec traduction et audio (bouton d'écoute) :
+- Awa **raconte** (contes de la langue, mots du conte avec leur sens) ; Fatou **fait goûter** (mots du marché et de la cuisine) ; le joueur de tambour **transmet** (rythme, nombres) ; l'ancien **explique** (histoire de la langue, personnalité) ; Maître Ibou **enseigne** (salutations, nombres, puis leçon et quiz).
+- Les mots appris pendant la conversation sont ajoutés au carnet.
+- **Rien n'est inventé** : mots, traductions, contes et histoire viennent des données de la langue (brouillons non validés). Si une donnée manque, le personnage le dit. Test sur les 42 langues jouables : chaque mot affiché avec son sens existe dans les données.
+- **Audio** : voix de synthèse du navigateur, approximative pour les langues africaines, pas une voix de locuteur natif. De vrais enregistrements de locuteurs restent à faire.
+
+**Lieux identifiables** (`js/village/zonesui.js`) : école, espace des contes, marché, cuisine, place du village (jeux), plus atelier, palabres, feu, jardin, eau, tambour, mémoire. Bandeau « Tu es à… » en entrant dans une zone, icônes sur la mini-carte, bouton 📍 « Lieux du village » avec « Y aller » (flèche de guidage).
+
+**Corrigé au passage** : la proposition « Besoin d'aide ? » (v0.23.0) pouvait masquer des commandes en jeu ; elle n'apparaît plus qu'à l'accueil.
+
+**Tests** : `tests/teach.test.cjs` ; e2e mis à jour (dialogues à plusieurs pages) et nouveaux contrôles des lieux. Exécutés : les sections 1 à 13 de l'e2e (88 vérifications, 0 échec) et le bloc des lieux (4/4). Les sections de l'e2e qui exigent la configuration des comptes n'ont pas pu être lancées ici.
+
+## v0.25.0 — Tutoriel de première partie
+
+- Au **tout premier lancement** (aucune sauvegarde, premier village choisi), un tutoriel guidé démarre dès que l'écran d'accueil/panneaux sont fermés (`js/tutorial/tutorial.js`).
+- 9 étapes : but du jeu, enjeux (apprendre et préserver langues/cultures, progression, classement équitable), marcher, parler aux habitants, écouter (🔊), repérer les lieux (marché, école, cuisine, place, contes), jeux, paliers (coulé / semi-coulé / debout), fin.
+- Étapes « action » validées automatiquement (déplacement, ouverture d'un dialogue…) ; « Passer cette étape » et « Passer le tutoriel » toujours disponibles.
+- Mémorisé dans `localStorage` (`lca-tuto`) ; rejouable via Aide → « 🎓 Revoir le tutoriel ».
+- Pas de lecture vocale automatique : bouton 🔊 (synthèse du navigateur, approximative).
+- Classes CSS dédiées (`tu-m`, `tu-b`, `tu-btns`, `tu-row`) : `tb`, `tbar`, `trow` existaient déjà dans la feuille globale.
+- Limites : testé en navigateur simulé (mobile 390×780 et PC), pas sur vrais téléphones ni avec des utilisateurs peu lecteurs ; textes en français uniquement.

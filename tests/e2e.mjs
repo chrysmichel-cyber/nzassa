@@ -14,12 +14,14 @@ async function open(opts={}){
  const ctx=await browser.newContext(Object.assign({viewport:{width:1000,height:640}},opts.ctx||{}));
  if(opts.mode!==null&&!(opts.init&&opts.mode===undefined))await ctx.addInitScript(m=>{if(!localStorage.getItem('lca-v2')||!JSON.parse(localStorage.getItem('lca-v2')).settings||!JSON.parse(localStorage.getItem('lca-v2')).settings.__set){const s=JSON.parse(localStorage.getItem('lca-v2')||'{}');s.settings=Object.assign({sound:1,shadows:0,quality:0,__set:1},s.settings,{mode:m,modeV:2,setupDone:1});localStorage.setItem('lca-v2',JSON.stringify(s))}},opts.mode||'2d');
  if(!opts.gate)await ctx.addInitScript(()=>{window.LCA_NO_FSGATE=true});
+ if(!opts.tuto)await ctx.addInitScript(()=>{try{localStorage.setItem('lca-tuto','{"how":"test"}')}catch(e){}});/* le tutoriel de première partie a son propre test */
  if(opts.init)await ctx.addInitScript(opts.init);
  const pg=await ctx.newPage();pg.setDefaultTimeout(15000);
  pg.on('pageerror',e=>errors.push(String(e)));pg.on('console',m=>{if(m.type()==='error'&&!/ERR_FAILED|fonts/.test(m.text())&&!(opts.fake&&/status of 400/.test(m.text())))errors.push(m.text())/* 400 = refus volontaire du faux Supabase (mauvais mot de passe) */});
  await pg.route('**/fonts.g*/**',r=>r.abort());
  if(opts.fake)await pg.route('**/*.supabase.co/**',opts.fake.handler);/* Supabase SIMULÉ : aucune requête ne part vers un vrai projet */
  await pg.goto(URL);await pg.waitForTimeout(opts.mode==='3d'?5000:2300);return {ctx,pg}}
+const dlgThrough=async pg=>{for(let i=0;i<10&&(await pg.innerText('#dlgGo')).startsWith('Suivant');i++){await pg.evaluate(()=>document.getElementById('dlgGo').click());await pg.waitForTimeout(80)}};
 const jsClick=(pg,sel)=>pg.evaluate(s=>{const e=document.querySelector(s);e.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}))},sel);
 async function enter(pg,lang='wolof'){
  await jsClick(pg,'[data-m=new]');await pg.waitForTimeout(300);await jsClick(pg,'.mdot[data-map='+lang+']');await pg.waitForTimeout(200);await jsClick(pg,'[data-pick='+lang+']');await jsClick(pg,'[data-go2=start]');await pg.waitForTimeout(600);
@@ -35,7 +37,10 @@ console.log('1-3 Enseignant, leçon, questions (bureau)');
 {const {ctx,pg}=await open();await enter(pg);
  ok((await pg.innerText('#act')).includes('Maître Ibou'),'1. le bouton d’interaction propose de parler à l’enseignant');
  await pg.keyboard.press('e');await pg.waitForTimeout(400);
- ok((await pg.innerText('#dlgFr')).includes('D’abord, nous apprenons'),'1. dialogue de l’enseignant (touche E)');
+ ok((await pg.innerText('#dlgRole')).includes('Enseigne'),'1. l’enseignant affiche sa fonction pédagogique (Enseigne)');
+ ok((await pg.innerText('#dlgFr')).includes('Salutation'),'1. la conversation commence par une salutation traduite');
+ for(let i=0;i<8&&(await pg.innerText('#dlgGo')).startsWith('Suivant');i++){await pg.evaluate(()=>document.getElementById('dlgGo').click());await pg.waitForTimeout(80)}
+ ok((await pg.innerText('#dlgFr')).includes('D’abord, nous apprenons'),'1. dialogue de l’enseignant (touche E), dernière page');
  ok((await pg.innerText('#dlgLater')).includes('Revenir plus tard'),'2. choix « Revenir plus tard »');
  await pg.keyboard.down('a');await pg.waitForTimeout(500);await pg.keyboard.up('a');
  ok(await pg.isVisible('#dialog'),'2. le dialogue ne bloque pas les déplacements (le joueur peut marcher)');
@@ -70,7 +75,7 @@ console.log('1-3 Enseignant, leçon, questions (bureau)');
  await ctx.close()}
 
 console.log('Leçon complète, bonus, badges, rechargement');
-{const {ctx,pg}=await open();await enter(pg);await pg.keyboard.press('e');await pg.click('#dlgGo');await pg.waitForTimeout(400);await studyThrough(pg);
+{const {ctx,pg}=await open();await enter(pg);await pg.keyboard.press('e');await dlgThrough(pg);await pg.click('#dlgGo');await pg.waitForTimeout(400);await studyThrough(pg);
  for(let i=0;i<10;i++){
   const a=await pg.evaluate(()=>{const s=JSON.parse(localStorage.getItem('lca-v2')).learn.session;return LCA.quiz.allQuestions(LCA.langs.wolof)[s.qids[s.i]].answer});
   await pg.click('.opt[data-o='+a+']');await pg.click('[data-a=ok]');await pg.click('[data-a=next]')}
@@ -103,7 +108,7 @@ console.log('11 Ancienne sauvegarde');
 console.log('12-13 Mobile, commandes après fermeture, régression des interactions');
 {const {ctx,pg}=await open({ctx:{viewport:{width:390,height:780},hasTouch:true,isMobile:true}});await enter(pg);
  ok(await pg.isVisible('#act'),'12. bouton d’interaction tactile visible');
- await pg.tap('#act');await pg.waitForTimeout(400);await pg.tap('#dlgGo');await pg.waitForTimeout(500);await studyThrough(pg);
+ await pg.tap('#act');await pg.waitForTimeout(400);await dlgThrough(pg);await pg.tap('#dlgGo');await pg.waitForTimeout(500);await studyThrough(pg);
  const box=await pg.evaluate(()=>{const e=document.querySelector('#learn .opt');if(!e)return [0,0];const r=e.getBoundingClientRect();return [r.height,r.width]});
  ok(box[0]>=48,'12. réponses assez grandes pour le tactile ('+Math.round(box[0])+' px)');
  ok(!(await pg.evaluate(()=>document.documentElement.scrollWidth>innerWidth)),'12. pas de défilement horizontal');
@@ -164,7 +169,7 @@ for(const mode of ['2d','3d']){
   await pg.keyboard.press('e');await pg.waitForTimeout(350);
   const vis=await pg.isVisible('#dialog'),name=vis?await pg.innerText('#dlgName'):'';
   ok(vis&&new RegExp(nm,'i').test(name),mode+' : dialogue avec '+id+' ('+name+')');
-  if(id==='ibou'){await pg.click('#dlgGo');await pg.waitForTimeout(400);await studyThrough(pg);ok(await pg.isVisible('#learn .opts'),mode+' : leçon lancée depuis l’enseignant');
+  if(id==='ibou'){await dlgThrough(pg);await pg.click('#dlgGo');await pg.waitForTimeout(400);await studyThrough(pg);ok(await pg.isVisible('#learn .opts'),mode+' : leçon lancée depuis l’enseignant');
    await playQuestions(pg,3);const L=await learn(pg);ok(L.xp===35,mode+' : quiz, 3 bonnes réponses = 35 XP (10+10+10+5 série)');await pg.click('#learn .lx');await pg.waitForTimeout(300)}
   else{await pg.evaluate(()=>{document.getElementById('dlgLater').click()});await pg.waitForTimeout(150)}}
  /* contrôles après fermeture */
@@ -183,7 +188,7 @@ for(const mode of ['2d','3d']){
 
 console.log('\n== Changement de mode sans perte ==');
 {const {ctx,pg}=await open({mode:'2d'});await enter(pg);
- await pg.keyboard.press('e');await pg.click('#dlgGo');await pg.waitForTimeout(300);await studyThrough(pg);await playQuestions(pg,3);await pg.click('#learn .lx');
+ await pg.keyboard.press('e');await dlgThrough(pg);await pg.click('#dlgGo');await pg.waitForTimeout(300);await studyThrough(pg);await playQuestions(pg,3);await pg.click('#learn .lx');
  const pk=await pg.evaluate(()=>{const p=__lca.R.picks[1];return {x:p.x,z:p.z}});await pg.evaluate(p=>{__lca.P.x=p.x;__lca.P.z=p.z},pk);await pg.waitForTimeout(600);
  const before=await pg.evaluate(()=>({xp:__lca.state.learn.xp,got:JSON.stringify(__lca.state.d.wolof.got),picked:JSON.stringify(__lca.state.d.wolof.picked),badges:Object.keys(__lca.state.learn.badges).join()}));
  await pg.click('#menuBtn');await pg.waitForTimeout(300);await jsClick(pg,'[data-m=settings]');await pg.waitForTimeout(300);
@@ -425,7 +430,7 @@ console.log('Gardien de la mémoire, jour/nuit, animaux, mode petits');
  await pg.evaluate(()=>{__lca.P.x=4;__lca.P.z=-42});await pg.waitForTimeout(1300);
  await pg.keyboard.press('e');await pg.waitForTimeout(400);
  ok((await pg.innerText('#dlgGo')).includes('grand livre'),'gardien : le dialogue propose d’ouvrir le grand livre');
- await pg.click('#dlgGo');await pg.waitForTimeout(400);
+ await dlgThrough(pg);await pg.click('#dlgGo');await pg.waitForTimeout(400);
  ok(await pg.isVisible('#elder .elcard'),'gardien : le grand livre s’ouvre');
  ok((await pg.$$('#elder .elchip')).length>=5,'gardien : chapitres cliquables (lieu, langue, histoire, personnalité, traditions…)');
  ok((await pg.innerText('#elder .elbody')).includes('Sénégal'),'gardien : le chapitre « Où vit ce peuple ? » donne les pays');
@@ -455,7 +460,7 @@ console.log('Gardien de la mémoire, jour/nuit, animaux, mode petits');
  ok(await pg.evaluate(()=>document.body.classList.contains('kids')),'petits : mode actif');
  await pg.keyboard.press('e');await pg.waitForTimeout(300);
  ok((await pg.innerText('#dlgFr')).includes('images'),'petits : l’enseignant parle simplement');
- await pg.click('#dlgGo');await pg.waitForTimeout(400);
+ await dlgThrough(pg);await pg.click('#dlgGo');await pg.waitForTimeout(400);
  ok(await pg.isVisible('#learn .scard.kid .semo'),'petits : carte d’étude avec une grande image');
  await studyThrough(pg);
  ok((await pg.$$('#learn .kopt')).length===2,'petits : deux grosses réponses seulement');
@@ -660,6 +665,38 @@ console.log('\n== v0.19 : récits oraux (région, accord, validation, échange) 
  const m=await pg.evaluate(async()=>{const a=LCA.oral.idbAdapter('nzassa-oral'),ks=(await a.keys()).filter(k=>k.startsWith('meta:'));return a.get(ks[0])});
  ok(m.narrator===''&&m.region==='Sénégal'&&m.share==='communaute'&&/^[0-9a-f]{64}$/.test(m.sha256)&&m.origSource==='micro','métadonnées : nom retiré sans accord, région, SHA-256, source');
  await jsClick(pg,'[data-oral="vote:ok"]');await pg.waitForTimeout(500);ok((await pg.innerText('#oralMsg')).includes('locuteur'),'avis refusé tant qu’on n’est pas locuteur déclaré');
+ await ctx.close()}
+
+/* v0.25 : tutoriel de première partie */
+{const {ctx,pg}=await open({tuto:true});await enter(pg);await pg.waitForTimeout(3500);
+ const vt=()=>pg.evaluate(()=>{const e=document.getElementById('tuto');return e&&!e.hidden?e.innerText:''});
+ let t=await vt();ok(t.includes('Bienvenue à N’Zassa')&&t.includes('apprendre')||t.includes('apprend'),'tutoriel : s’ouvre à la toute première partie (à quoi sert le jeu)');
+ await pg.evaluate(()=>document.querySelector('#tuto [data-tu=next]').click());await pg.waitForTimeout(200);
+ t=await vt();ok(t.includes('Pourquoi c’est important')&&t.includes('oral'),'tutoriel : explique les enjeux (patrimoine oral)');
+ await pg.evaluate(()=>document.querySelector('#tuto [data-tu=next]').click());await pg.waitForTimeout(300);
+ t=await vt();ok(t.includes('Avance dans le village'),'tutoriel : première action guidée (marcher)');
+ await pg.evaluate(()=>{__lca.P.x+=12});await pg.waitForTimeout(1600);
+ t=await vt();ok(t.includes('Maître Ibou'),'tutoriel : l’étape se valide quand le joueur marche, puis guide vers l’école');
+ ok(await pg.evaluate(()=>!!LCA.zonesUI.guiding()&&LCA.zonesUI.guiding().id==='ecole'),'tutoriel : une flèche guide vers l’école');
+ await pg.evaluate(()=>document.querySelector('#tuto [data-tu=skip]').click());await pg.waitForTimeout(200);
+ ok(await pg.evaluate(()=>document.getElementById('tuto').hidden&&!!localStorage.getItem('lca-tuto')),'tutoriel : « Passer » le ferme et le mémorise');
+ await pg.evaluate(()=>LCA.help.open());await pg.evaluate(()=>document.querySelector('#helpModal [data-hp=tuto]').click());await pg.waitForTimeout(1500);
+ ok(await pg.evaluate(()=>{const e=document.getElementById('tuto');return e&&!e.hidden}),'tutoriel : rejouable depuis l’aide « ? »');
+ await pg.evaluate(()=>document.querySelector('#tuto [data-tu=skip]').click());await pg.waitForTimeout(200);
+ await pg.reload();await pg.waitForTimeout(2500);
+ ok(await pg.evaluate(()=>{const e=document.getElementById('tuto');return !e||e.hidden}),'tutoriel : ne se relance pas à la partie suivante');
+ await ctx.close()}
+
+/* v0.24 : lieux identifiables du village */
+{const {ctx,pg}=await open();await enter(pg);
+ const ids=await pg.evaluate(()=>LCA.zonesUI.zones().map(z=>z.id));
+ ok(['ecole','contes','place'].every(i=>ids.includes(i)),'lieux : école, espace des contes et place du village listés ('+ids.join(',')+')');
+ await pg.evaluate(()=>{const z=LCA.zonesUI.zones().find(q=>q.id==='ecole');__lca.P.x=z.x;__lca.P.z=z.z});await pg.waitForTimeout(1500);
+ ok(await pg.evaluate(()=>document.getElementById('zoneChip').classList.contains('on')),'lieux : le bandeau « Tu es à… » s’affiche en entrant dans la zone');
+ await pg.evaluate(()=>document.getElementById('zonesBtn').click());await pg.waitForTimeout(200);
+ ok(await pg.evaluate(()=>document.querySelectorAll('#zonesPanel li').length>=3),'lieux : la liste « Lieux du village » s’ouvre');
+ await pg.evaluate(()=>document.querySelector('#zonesPanel [data-id=contes]').click());await pg.waitForTimeout(200);
+ ok(await pg.evaluate(()=>LCA.zonesUI.guiding()&&LCA.zonesUI.guiding().id==='contes'),'lieux : « Y aller » active le guidage');
  await ctx.close()}
 
 ok(errors.length===0,'aucune erreur JavaScript dans la console'+(errors.length?' : '+errors.slice(0,3).join(' | '):''));
