@@ -67,3 +67,16 @@ Limite : la voix dépend de l'appareil ; non testée sur de vrais téléphones n
 - Pas de lecture vocale automatique : bouton 🔊 (synthèse du navigateur, approximative).
 - Classes CSS dédiées (`tu-m`, `tu-b`, `tu-btns`, `tu-row`) : `tb`, `tbar`, `trow` existaient déjà dans la feuille globale.
 - Limites : testé en navigateur simulé (mobile 390×780 et PC), pas sur vrais téléphones ni avec des utilisateurs peu lecteurs ; textes en français uniquement.
+
+## v0.25.1 — Rendu 3D plus naturel
+
+- Village three.js : courbe de tons **ACES Filmic** (exposition 1,2) : sol moins « brûlé », hautes lumières conservées, ombres plus lisibles. Aucun changement de moteur ni de format.
+- Le moteur reste **three.js** (site statique, léger sur téléphone). Remplacer par Unreal Engine n'est pas faisable sans application installée ou streaming GPU (pas d'export web depuis UE5) : écarté.
+- Vérifié sur rendu logiciel headless uniquement ; non testé sur vrais téléphones. Les musées (relief) ont leur propre rendu, inchangé.
+
+## v0.25.2 — Ouverture à l'horizontale (appli installée)
+
+- `manifest.webmanifest` : `orientation: "landscape"` ; en plus, verrouillage JS (`screen.orientation.lock`) quand l'appli est lancée en mode installé.
+- Android (Chrome) : respecté à l'installation. **iOS/Safari ignore le manifeste et le verrouillage** : l'iPhone peut rester en vertical (non réglable côté web).
+- Si l'appli était déjà installée, il faut la **réinstaller** pour que le nouveau manifeste soit pris en compte.
+- Non testé sur vrais téléphones.
