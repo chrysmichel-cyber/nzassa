@@ -19,7 +19,9 @@
 <link rel="stylesheet" href="css/games-boards.css">
 <link rel="stylesheet" href="css/games-cards.css">
 <link rel="stylesheet" href="css/games-panel.css">
-<link rel="stylesheet" href="css/quiz.css">
+  <link rel="stylesheet" href="css/plans.css">
+  <link rel="stylesheet" href="css/help.css">
+  <link rel="stylesheet" href="css/quiz.css">
 </head>
 <body>
 <div id="boot" role="status"><div class="bin"><div class="logo"><img src="img/logo-compact.png" alt="N’Zassa : un continent, mille cultures, une aventure." width="304" height="210"></div><div class="bar"><u></u></div><p>Chargement du monde…</p></div></div>
@@ -98,7 +100,7 @@
     <header class="museum-room-top"><div class="museum-room-brand glass"><small>Visite immersive · masques et instruments</small><h2 id="museumRoomTitle">Musée des masques</h2></div><button id="museumRoomExit" class="glass" type="button">Sortir du musée <span aria-hidden="true">×</span></button></header>
     <aside class="museum-room-side glass" aria-live="polite">
       <div class="museum-side-head"><small class="museum-room-kicker">Collection permanente</small><button id="museumSideToggle" class="museum-side-toggle" type="button" aria-expanded="true" aria-controls="museumExhibits">Réduire ▾</button></div>
-      <p id="museumIntro" class="museum-intro"></p>
+      <p id="museumIntro" class="museum-intro"></p><button id="museumPlanBtn" class="btn sm" data-pl-open="museum" hidden>Voir les paliers</button>
       <div id="museumExhibits" class="museum-exhibit-list" aria-label="Choisir une pièce de la salle"></div>
       <h3 id="museumExhibitName">Choisis un masque</h3>
       <p id="museumExhibitIdentity" class="sub"></p>
@@ -115,10 +117,6 @@
   <nav id="dock" class="ui glass" aria-label="Menu principal">
     <button data-tab="quetes" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 21V4M5 5h12l-2 4 2 4H5"/></svg>Quêtes</button>
     <button data-tab="inventaire" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="6" y="8" width="12" height="13" rx="4"/><path d="M9 8V6a3 3 0 0 1 6 0v2M9 14h6"/></svg>Inventaire</button>
-    <button data-tab="contes" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 5c3-1 6-1 9 1 3-2 6-2 9-1v14c-3-1-6-1-9 1-3-2-6-2-9-1zM12 6v14"/></svg>Contes</button>
-    <button data-tab="recettes" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M7 14a4 4 0 1 1 1-7.7A4 4 0 0 1 16 6.3 4 4 0 1 1 17 14v5H7zM7 17h10"/></svg>Recettes</button>
-    <button data-tab="traditions" aria-pressed="false"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="8" rx="8" ry="3"/><path d="M4 8v8c0 1.7 3.6 3 8 3s8-1.3 8-3V8M7 10l3 8M17 10l-3 8"/></svg>Traditions</button>
-    <button data-tab="musee" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 20V8l7-4 7 4v12M9 20v-6h6v6M8 9h.01M16 9h.01"/></svg>Musée</button>
     <button data-tab="apprentissage" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5zM6 11.5V16c0 1.5 3 3 6 3s6-1.5 6-3v-4.5"/></svg>Apprendre</button>
   </nav>
   <div id="toast" class="ui glass" hidden></div>
@@ -248,6 +246,9 @@
 <script src="js/perf/quality.js"></script>
 <script src="js/anim/motion.js"></script>
 <script src="js/anim/idle.js"></script>
+<script src="js/plans/plans.js"></script>
+<script src="js/words/sync.js"></script>
+<script src="js/help/help.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

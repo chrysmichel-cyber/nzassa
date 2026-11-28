@@ -1,0 +1,30 @@
+#helpModal{position:fixed;z-index:71;left:50%;top:50%;transform:translate(-50%,-50%);box-sizing:border-box;width:min(560px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;padding:12px 16px calc(14px + env(safe-area-inset-bottom,0px));color:var(--fg);background:var(--ink2);border:1px solid var(--line);border-radius:20px;-webkit-overflow-scrolling:touch}
+#helpModal[hidden]{display:none}
+#helpModal .hphd{display:flex;align-items:center;justify-content:space-between}
+#helpModal h2{margin:0;font-size:20px}
+#helpModal button{font:inherit;color:var(--fg);cursor:pointer}
+#helpModal .hpx{min-width:44px;min-height:44px;border-radius:50%;border:1px solid var(--line);background:transparent;font-size:18px}
+#helpModal .hpcard{text-align:center;padding:8px 4px}
+#helpModal .hpic{font-size:72px;line-height:1.1}
+#helpModal h3{margin:6px 0 10px;font-size:26px}
+#helpModal .hpl{margin:8px 0;padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.22);text-align:left;font-size:17px;line-height:1.35}
+#helpModal .hpl span{font-size:22px;margin-right:6px}
+#helpModal .hpl b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+#helpModal .hpbar{display:flex;gap:10px;justify-content:center;margin:10px 0}
+#helpModal .hpbar button{min-width:64px;min-height:56px;border-radius:14px;border:1px solid var(--line);background:rgba(0,0,0,.25);font-size:20px}
+#helpModal .hpbar .hpsay{flex:1;max-width:260px;background:var(--accent);color:var(--accent-ink);border:0;font-weight:800}
+#helpModal button:disabled{opacity:.4;cursor:not-allowed}
+#helpModal .hpdots{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+#helpModal .hpdots button{min-width:44px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:transparent;font-size:20px}
+#helpModal .hpdots .on{background:rgba(245,154,46,.3);border-color:var(--accent)}
+#helpModal .hpfoot{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px}
+#helpModal .hpfoot button{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:transparent}
+#helpModal .hpnote{margin:10px 0 0;font-size:13px;color:var(--muted);text-align:center}
+#helpModal.big .hpl{font-size:22px}#helpModal.big h3{font-size:32px}
+#helpFab{position:fixed;z-index:64;right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));min-height:48px;padding:0 16px;border-radius:24px;border:1px solid var(--line);color:var(--fg);font:700 16px var(--body,inherit);cursor:pointer}
+#helpFab[hidden]{display:none}
+#helpOffer{position:fixed;z-index:64;left:50%;bottom:calc(86px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:16px;color:var(--fg);max-width:calc(100vw - 16px)}
+#helpOffer .hpic{font-size:34px}
+#helpOffer button{min-width:48px;min-height:48px;border-radius:12px;border:0;background:var(--accent);color:var(--accent-ink);font-weight:800;cursor:pointer}
+#helpOffer button[data-o=no]{background:transparent;color:var(--fg);border:1px solid var(--line)}
+@media (prefers-reduced-motion:reduce){#helpModal *{transition:none!important}}

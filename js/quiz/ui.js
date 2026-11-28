@@ -21,7 +21,7 @@
   function end(){const b=lsGet(),key='best_'+village;let imp=false;if(!b[key]||SC().compare({score:m.score,timeMs:m.timeMs},b[key])<0){b[key]={score:m.score,timeMs:m.timeMs};lsSet(b);imp=true}
    emit({t:'qz',ev:'end',m:m.id,mode:'solo',village,you:{score:m.score,timeMs:m.timeMs,answers:m.answers},opp:null,outcome:'solo',reason:'score',max:SC().maxPoints(Object.assign({},cfg,{questions:m.qs.length})),rank:{ranked:false,reason:'local',improved:imp}});m=null}
   return {send(o){
-   if(o.op==='start'){if(m)return;let qs;try{qs=pool.pick({village,count:cfg.questions,rng,cat:o.cat||null})}catch(e){emit({t:'qz',ev:'err',code:'no_questions',error:'Pas assez de questions pour ce village et cette catégorie.'});return}
+   if(o.op==='start'){if(m)return;if(LCA.plans&&!LCA.plans.localQuizTry()){emit({t:'qz',ev:'err',code:'quota',error:'Tu as utilisé tes essais du quiz aujourd’hui (hors connexion).'});return}let qs;try{qs=pool.pick({village,count:cfg.questions,rng,cat:o.cat||null})}catch(e){emit({t:'qz',ev:'err',code:'no_questions',error:'Pas assez de questions pour ce village et cette catégorie.'});return}
     m={id:'L'+Date.now(),qs,qi:-1,score:0,timeMs:0,answers:[],phase:'ask'};
     emit({t:'qz',ev:'start',m:m.id,mode:'solo',village,n:qs.length,timeMs:cfg.timeMs,countdownMs:cfg.countdownMs,cat:o.cat?pool.categoryName(o.cat):null,you:0,players:[{slot:0,name:'Toi',k:'g'}],scoring:{base:cfg.base,bonusMax:cfg.bonusMax,bonusWindowMs:cfg.bonusWindowMs},ranked:false,local:true});
     T(ask,cfg.countdownMs)}
@@ -55,7 +55,8 @@
    case 'oppBack':S.banner=null;render();break;
    case 'resume':{const oldMs=m.timeMs;S=Object.assign(S.m?S:{},{m:m.m,mode:m.mode,n:m.n,you:m.you,timeMs:oldMs,scores:m.scores,answered:m.answered,screen:m.phase==='ask'?(m.q?'ask':'reveal'):m.phase==='countdown'?'count':'reveal',total:m.n,banner:m.oppLeft?{t:'Ton adversaire a quitté le quiz.',keep:1}:null});
     if(m.q){S.q=m.q;S.qi=m.q.i;S.until=Date.now()+m.q.remainMs}open(true);render();startTick();break}
-   case 'err':if(S.screen==='wait'||S.screen==='menu'||S.screen==='pick'||S.screen==='idle')S.notice=m.error||'Action impossible.';toast(m.error||'Quiz : action impossible.');render();break}}
+   case 'quota':if(LCA.plans)LCA.plans.refresh();break;
+   case 'err':if(m.code==='quota'&&LCA.plans)setTimeout(()=>LCA.plans.open('quiz'),300);if(S.screen==='wait'||S.screen==='menu'||S.screen==='pick'||S.screen==='idle')S.notice=m.error||'Action impossible.';toast(m.error||'Quiz : action impossible.');render();break}}
  /* ---------- rendu ---------- */
  function clearTick(){if(tick){clearInterval(tick);tick=null}}
  function startTick(){clearTick();tick=setInterval(()=>{if(S.screen==='ask'){const l=Math.max(0,S.until-Date.now()),b=panel&&panel.querySelector('#qzBar'),t=panel&&panel.querySelector('#qzLeft');if(b)b.style.width=(l/S.timeMs*100)+'%';if(t)t.textContent=Math.ceil(l/1000)+' s'}
@@ -102,7 +103,7 @@
    const out2=e.outcome==='win'?'Victoire !':e.outcome==='loss'?'Défaite':e.outcome==='draw'?'Égalité parfaite':'Quiz terminé';
    const why=e.outcome==='draw'||e.outcome==='solo'?'':e.reason==='forfait'?' (forfait de l’adversaire)':e.reason==='temps'?' (même score, départagés au temps)':' (au score)';
    const rt=rk.ranked?(rk.duplicate?'Résultat déjà enregistré.':rk.improved?'Nouveau meilleur score du village ! Classement : n°'+rk.rank+'.':'Match classé : ton meilleur score est conservé'+(rk.rank?' (n°'+rk.rank+')':'')+'.'):
-    rk.reason==='local'?(rk.improved?'Nouveau meilleur score sur cet appareil.':'Meilleur score local conservé.')+' (aucun classement hors ligne)':rk.reason==='invité'?'Non classé : connecte-toi avec un compte pour entrer au Top 10.':rk.reason==='abandon'?'Non classé : quiz abandonné.':rk.reason==='catégorie'?'Non classé : entraînement par catégorie.':'Non classé.';
+    rk.reason==='local'?(rk.improved?'Nouveau meilleur score sur cet appareil.':'Meilleur score local conservé.')+' (aucun classement hors ligne)':rk.reason==='invité'?'Non classé : connecte-toi avec un compte pour entrer au Top 10.':rk.reason==='entraînement'?'Essai d’entraînement : seul le premier quiz du jour est classé (payer n’achète jamais un meilleur rang).':rk.reason==='abandon'?'Non classé : quiz abandonné.':rk.reason==='catégorie'?'Non classé : entraînement par catégorie.':'Non classé.';
    L.push(head(out2+why)+'<table class="qzcmp"><thead><tr><th></th><th>Score</th><th>Temps</th></tr></thead><tbody><tr><th>Toi</th><td>'+y.score+' / '+e.max+'</td><td>'+fmt(y.timeMs)+'</td></tr>'+(o?'<tr><th>'+esc(o.name)+(o.forfeited?' (a quitté)':'')+'</th><td>'+o.score+' / '+e.max+'</td><td>'+fmt(o.timeMs)+'</td></tr>':'')+'</tbody></table><p class="qzbest" id="qzRank">'+esc(rt)+'</p>'+
     '<div class="row"><button class="btn warm" data-qz="menu">Rejouer</button><button class="btn ghost" data-qz="wall">Mur des champions</button><button class="btn ghost" data-qz="close">Fermer</button></div>')}
   else if(S.screen==='wall'){const w=LCA.quizWall&&LCA.quizWall.state,top=(w&&w.top)||[];

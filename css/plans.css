@@ -1,0 +1,31 @@
+#planModal{position:fixed;z-index:70;left:50%;top:50%;transform:translate(-50%,-50%);box-sizing:border-box;width:min(760px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;padding:14px 16px calc(16px + env(safe-area-inset-bottom,0px));color:var(--fg);background:var(--ink2);border:1px solid var(--line);border-radius:18px;-webkit-overflow-scrolling:touch}
+#planModal[hidden]{display:none}
+#planModal .plhd{display:flex;gap:12px;align-items:flex-start}
+#planModal .plic{font-size:34px;line-height:1}
+#planModal h2{margin:0;font-size:20px}
+#planModal .sub{margin:2px 0 0;color:var(--muted)}
+#planModal .plx{margin-left:auto;min-width:44px;min-height:44px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--fg);font-size:18px;cursor:pointer}
+#planModal .plbanner{margin:10px 0;padding:8px 12px;border-radius:10px;background:rgba(245,170,80,.14);border:1px solid var(--line)}
+#planModal .plbanner.demo{background:var(--accent);color:var(--accent-ink);font-weight:700}
+#planModal .plgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:10px}
+#planModal .plcard{border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:6px;background:rgba(0,0,0,.18)}
+#planModal .plcard.on{border-color:var(--accent);box-shadow:0 0 0 2px rgba(245,154,46,.35)}
+#planModal .plcard h3{margin:0;font-size:18px}
+#planModal .plprice{margin:0;font-size:26px;font-weight:800;color:var(--accent)}
+#planModal .plprice small{font-size:12px;color:var(--muted);font-weight:400}
+#planModal ul{margin:0;padding-left:18px;font-size:14px;flex:1}
+#planModal .plbuy{min-height:48px;border-radius:12px;border:0;background:var(--accent);color:var(--accent-ink);font-weight:800;font-size:16px;cursor:pointer}
+#planModal .plbuy:disabled{opacity:.45;cursor:not-allowed}
+#planModal .plon{margin:0;color:var(--sky);font-weight:700}
+#planModal .plfair,#planModal .plnote{font-size:13px;color:var(--muted);margin:10px 0 0}
+#planModal .plmsg{margin:10px 0 0;font-weight:700}
+.plbadge{display:inline-block;margin:6px 0;padding:6px 10px;border-radius:10px;background:rgba(245,154,46,.18);border:1px solid var(--line);font-size:13px}
+.plbadge button{margin-left:8px;min-height:36px;border-radius:10px;border:0;background:var(--accent);color:var(--accent-ink);font-weight:700;cursor:pointer}
+#wordForm{position:fixed;z-index:72;left:50%;top:50%;transform:translate(-50%,-50%);box-sizing:border-box;width:min(460px,calc(100vw - 16px));max-height:calc(100dvh - 16px);overflow:auto;padding:14px 16px calc(16px + env(safe-area-inset-bottom,0px));color:var(--fg);background:var(--ink2);border:1px solid var(--line);border-radius:18px;display:flex;flex-direction:column;gap:8px}
+#wordForm[hidden]{display:none}
+#wordForm h2{margin:0;font-size:20px}#wordForm .plhd{display:flex;gap:12px;align-items:flex-start}#wordForm .plic{font-size:34px}
+#wordForm .plx{margin-left:auto;min-width:44px;min-height:44px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--fg);font-size:18px}
+#wordForm .wfl{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted)}
+#wordForm input,#wordForm select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--fg);font:inherit;padding:0 10px}
+#wordForm .plbuy{min-height:48px;border-radius:12px;border:0;background:var(--accent);color:var(--accent-ink);font-weight:800;font-size:16px;cursor:pointer}
+#wordForm .plmsg{margin:0;font-weight:700}#wordForm .plfair{font-size:13px;color:var(--muted);margin:0}
